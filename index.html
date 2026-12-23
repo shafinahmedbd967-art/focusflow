@@ -1,32 +1,136 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-
-<title>FocusFlow</title>
-<link rel="stylesheet" href="css/style.css">
-
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>FocusFlow · a calm place to focus</title>
+  <meta name="claude:search" content="A calm focus timer app with a Pomodoro timer, a guided breathing mode and a mix of ambient sounds such as rain, forest, waves and wind. Each scene is a slowly moving illustrated landscape like a rainy window, a forest at dawn, a sunset sea or a starry night, and finished sessions plant flowers in a small garden. Similar to a lofi study timer or ambient focus app." />
+  <meta name="description" content="FocusFlow is a calm focus timer: Pomodoro sessions, guided breathing, ambient sound mixing and living scenes, with a small garden that grows as you focus." />
+  <meta name="theme-color" content="#2C3B4A" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/style.css" />
 </head>
+<body data-scene="rain" data-mode="focus">
+  <!-- Living background -->
+  <div class="scene" id="scene" aria-hidden="true">
+    <div class="sky"></div>
+    <div class="art" id="art"></div>
+    <canvas id="fx"></canvas>
+    <div class="vignette"></div>
+  </div>
 
-<body class="landing">
+  <!-- Top bar -->
+  <header class="top chrome">
+    <a class="brand" href="./" aria-label="FocusFlow">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 19c4-6 8-6 11 0s7 6 11 0" /><path d="M5 25c4-6 8-6 11 0s7 6 11 0" opacity=".5" /><circle cx="16" cy="9" r="3.2" /></svg>
+      <span>focusflow</span>
+    </a>
+    <nav class="tools" aria-label="Panels">
+      <button class="tool" data-panel="sounds" type="button" title="Sounds (M)"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg><span>Sounds</span></button>
+      <button class="tool" data-panel="stats" type="button" title="Your progress"><svg viewBox="0 0 24 24"><path d="M12 21v-7M12 14c0-4-3-6-7-6 0 4 3 6 7 6ZM12 11c0-4 3-7 7-7 0 4-3 7-7 7Z"/></svg><span>Garden</span></button>
+      <button class="tool" data-panel="settings" type="button" title="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Settings</span></button>
+      <button class="tool" id="zenBtn" type="button" title="Zen mode (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Zen</span></button>
+    </nav>
+  </header>
 
-<div class="landing-box">
+  <!-- Centre -->
+  <main class="stage">
+    <div class="modes chrome" role="tablist" aria-label="Timer mode">
+      <button role="tab" data-mode="focus" aria-selected="true">Focus</button>
+      <button role="tab" data-mode="short" aria-selected="false">Short break</button>
+      <button role="tab" data-mode="long" aria-selected="false">Long break</button>
+      <button role="tab" data-mode="breathe" aria-selected="false">Breathe</button>
+    </div>
 
-<h1>FocusFlow</h1>
-<p>Minimal environment for deep work</p>
+    <!-- Timer -->
+    <section class="timer" id="timerView" aria-live="polite">
+      <div class="dial">
+        <svg viewBox="0 0 320 320" aria-hidden="true">
+          <circle class="track" cx="160" cy="160" r="150" />
+          <circle class="bar" id="bar" cx="160" cy="160" r="150" />
+          <circle class="dot" id="dot" cx="310" cy="160" r="5" />
+        </svg>
+        <div class="readout">
+          <p class="phase" id="phaseLabel">Time to focus</p>
+          <p class="time" id="time">25:00</p>
+          <p class="rounds" id="rounds"></p>
+        </div>
+      </div>
+      <label class="intent chrome">
+        <span class="sr">What are you focusing on?</span>
+        <input id="intent" type="text" maxlength="70" placeholder="What are you focusing on?" autocomplete="off" />
+      </label>
+    </section>
 
-<button onclick="enter()">Start Focus</button>
+    <!-- Breathe -->
+    <section class="breathe" id="breatheView" hidden>
+      <div class="orb-wrap">
+        <div class="orb" id="orb"><span id="breathText">Press start</span><small id="breathCount"></small></div>
+        <div class="orb-ring"></div>
+      </div>
+      <div class="patterns chrome" id="patterns" role="radiogroup" aria-label="Breathing pattern"></div>
+      <p class="breath-note" id="breathNote"></p>
+    </section>
 
-</div>
+    <div class="controls chrome">
+      <button class="ctl" id="resetBtn" type="button" title="Reset (R)" aria-label="Reset"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg></button>
+      <button class="play" id="playBtn" type="button" aria-label="Start (Space)">
+        <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5h3v14H8zM13 5h3v14h-3z"/></svg>
+      </button>
+      <button class="ctl" id="skipBtn" type="button" title="Skip to next (N)" aria-label="Skip"><svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18 5v14"/></svg></button>
+    </div>
+  </main>
 
-<script>
+  <!-- Bottom -->
+  <footer class="bottom chrome">
+    <div class="scenes" id="scenePicker" role="radiogroup" aria-label="Scene"></div>
+    <div class="garden-strip" id="gardenStrip" title="Today's garden: one plant for every finished focus session"></div>
+    <button class="sound-pill" id="soundPill" type="button" aria-pressed="false">
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span id="soundLabel">Sound off</span>
+    </button>
+  </footer>
 
-function enter(){
+  <!-- Panels -->
+  <div class="scrim" id="scrim" hidden></div>
 
-window.location.href="dashboard.html"
+  <aside class="panel" id="panel-sounds" aria-label="Sounds" hidden>
+    <header><h2>Sounds</h2><button class="x" data-close type="button" aria-label="Close">×</button></header>
+    <p class="hint">Mix your own background. Everything plays together; drag a slider to zero to mute it.</p>
+    <div class="mixer" id="mixer"></div>
+    <label class="row switch"><input type="checkbox" id="matchScene" checked /><span>Change sounds with the scene</span></label>
+    <div class="row master"><span>Master volume</span><input type="range" id="master" min="0" max="1" step="0.01" value="0.8" aria-label="Master volume" /></div>
+  </aside>
 
-}
+  <aside class="panel" id="panel-stats" aria-label="Your garden" hidden>
+    <header><h2>Your garden</h2><button class="x" data-close type="button" aria-label="Close">×</button></header>
+    <div class="kpis" id="kpis"></div>
+    <h3>Last 14 days</h3>
+    <div class="bars" id="bars"></div>
+    <h3>Today's garden</h3>
+    <div class="garden-big" id="gardenBig"></div>
+    <h3>Milestones</h3>
+    <ul class="miles" id="miles"></ul>
+  </aside>
 
-</script>
+  <aside class="panel" id="panel-settings" aria-label="Settings" hidden>
+    <header><h2>Settings</h2><button class="x" data-close type="button" aria-label="Close">×</button></header>
+    <div class="set" id="settingsForm"></div>
+    <h3>Keyboard</h3>
+    <ul class="keys">
+      <li><kbd>Space</kbd> start / pause</li><li><kbd>R</kbd> reset</li><li><kbd>N</kbd> skip</li>
+      <li><kbd>F</kbd> zen mode</li><li><kbd>M</kbd> sounds</li><li><kbd>1</kbd>–<kbd>5</kbd> scenes</li>
+    </ul>
+    <button class="danger" id="resetData" type="button">Clear my history</button>
+  </aside>
 
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/scenes.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
